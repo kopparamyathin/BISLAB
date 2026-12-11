@@ -70,18 +70,4 @@ for i in range(D):
 
 print("Total:", round(sum(alpha), 2))
 print("Fitness Score:", round(scores[0], 2))
-
-# Graph 1: Convergence Graph
-plt.plot(history)
-plt.xlabel("Iterations")
-plt.ylabel("Fitness Score")
-plt.title("GWO Convergence Graph")
-plt.grid()
-plt.show()
-
-# Graph 2: Budget Allocation
-plt.bar(categories, alpha)
-plt.xlabel("Categories")
-plt.ylabel("Amount")
-plt.title("Optimized Monthly Budget")
 plt.show()
