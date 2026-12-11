@@ -1,104 +1,113 @@
 import random
 
-POP_SIZE = 100
-GENERATIONS = 500
-MUTATION_RATE = 0.05
 
-classes = [
-    ("CS101", "Alan", "A", 45),
-    ("BIO202", "Sarah", "B", 40),
-    ("CHEM301", "Mike", "C", 65),
-    ("MATH101", "Alan", "D", 35)
-]
-
-rooms = [("R101", 50), ("R102", 50), ("Auditorium", 100)]
-times = ["Mon 9AM", "Mon 11AM", "Tue 9AM", "Fri 6PM"]
+def calculate_total_distance(route, cities, distance_matrix):
+  """Calculates total round-trip distance for a given route."""
+  total_dist = 0
+  num_cities = len(route)
+  for i in range(num_cities):
+    from_city = cities.index(route[i])
+    to_city = cities.index(route[(i + 1) % num_cities])
+    total_dist += distance_matrix[from_city][to_city]
+  return total_dist
 
 
-def create_population():
-    return [
-        [(random.randrange(3), random.randrange(4))
-         for _ in classes]
-        for _ in range(POP_SIZE)
-    ]
+def tournament_selection(population, cities, distance_matrix, k=3):
+  """Selects the best route from k randomly chosen candidates."""
+  candidates = random.sample(population, min(k, len(population)))
+  return min(
+      candidates,
+      key=lambda r: calculate_total_distance(r, cities, distance_matrix),
+  )
 
 
-def fitness(schedule):
-    score = 1000
+def order_crossover(parent1, parent2):
+  """Performs Order Crossover (OX1) to produce a valid child route."""
+  size = len(parent1)
+  start, end = sorted(random.sample(range(size), 2))
+  child = [None] * size
+  child[start : end + 1] = parent1[start : end + 1]
 
-    for i in range(len(classes)):
-        for j in range(i + 1, len(classes)):
-            if schedule[i][1] == schedule[j][1]:
-
-                if schedule[i][0] == schedule[j][0]:
-                    score -= 100
-
-                if classes[i][1] == classes[j][1]:
-                    score -= 100
-
-                if classes[i][2] == classes[j][2]:
-                    score -= 100
-
-    for i, (room, time) in enumerate(schedule):
-        if classes[i][3] > rooms[room][1]:
-            score -= 50
-
-        if times[time] == "Fri 6PM":
-            score -= 5
-
-    return max(0, score)
+  p2_filtered = [city for city in parent2 if city not in child]
+  idx = 0
+  for i in range(size):
+    if child[i] is None:
+      child[i] = p2_filtered[idx]
+      idx += 1
+  return child
 
 
-def crossover(p1, p2):
-    mid = len(classes) // 2
-    return p1[:mid] + p2[mid:]
+def swap_mutation(route):
+  """Swaps two randomly chosen cities in the route."""
+  mutated = list(route)
+  i, j = random.sample(range(len(mutated)), 2)
+  mutated[i], mutated[j] = mutated[j], mutated[i]
+  return mutated
 
 
-def mutate(child):
-    i = random.randrange(len(classes))
-    child[i] = (random.randrange(3), random.randrange(4))
-    return child
+# --- User Inputs ---
+cities_input = input("Enter Cities List (space-separated, e.g., A B C D E): ")
+cities = cities_input.split()
+num_cities = len(cities)
 
+print("Enter the Distance Matrix row by row:")
+distance_matrix = []
+for i in range(num_cities):
+  row = list(map(int, input(f"Distances from {cities[i]}: ").split()))
+  distance_matrix.append(row)
 
-def genetic_algorithm():
+population_size = int(input("Enter Population Size: "))
+generations = int(input("Enter Generations: "))
+crossover_rate = float(input("Enter Crossover Rate (e.g., 0.8): "))
+mutation_rate = float(input("Enter Mutation Rate (e.g., 0.2): "))
 
-    pop = create_population()
+# --- Initialize Population (Matching Pseudocode) ---
+random.seed(42)
+population = []
+for _ in range(population_size):
+  random_route = list(cities)
+  random.shuffle(random_route)
+  population.append(random_route)
 
-    for gen in range(GENERATIONS):
+best_route = None
+best_distance = float("inf")
 
-        scores = [fitness(s) for s in pop]
+print("\nOutput")
 
-        if max(scores) == 1000:
-            return pop[scores.index(1000)]
+# --- Main Genetic Algorithm Loop ---
+for generation in range(1, generations + 1):
+  for route in population:
+    current_distance = calculate_total_distance(route, cities, distance_matrix)
+    if current_distance < best_distance:
+      best_distance = current_distance
+      best_route = list(route)
 
-        best = sorted(
-            zip(scores, pop), reverse=True,
-            key=lambda x: x[0]
-        )[:5]
+  # Print progress for first 2 generations and final generation (matching notes)
+  if generation in (1, 2, generations):
+    print(f"Generation : {generation}   Best Route : {best_route}")
+    print(f"Distance : {best_distance}")
+    if generation == 2 and generations > 3:
+      print(".\n.\n.")
 
-        new_pop = [s[:] for score, s in best]
+  new_population = []
+  while len(new_population) < population_size:
+    parent1 = tournament_selection(population, cities, distance_matrix)
+    parent2 = tournament_selection(population, cities, distance_matrix)
 
-        while len(new_pop) < POP_SIZE:
+    if random.random() < crossover_rate:
+      child = order_crossover(parent1, parent2)
+    else:
+      child = list(parent1)
 
-            p1 = random.choice(best)[1]
-            p2 = random.choice(best)[1]
+    if random.random() < mutation_rate:
+      child = swap_mutation(child)
 
-            child = crossover(p1, p2)
+    new_population.append(child)
 
-            if random.random() < MUTATION_RATE:
-                child = mutate(child)
+  population = new_population
 
-            new_pop.append(child)
-
-        pop = new_pop
-
-    return max(pop, key=fitness)
-
-
-best = genetic_algorithm()
-
-print("Optimized Timetable")
-print("Fitness Score:", fitness(best), "/1000")
-
-for i, (room, time) in enumerate(best):
-    print(classes[i][0], rooms[room][0], times[time])
+# --- Final Result (Matching Handwritten Notes) ---
+round_trip_str = " -> ".join(best_route + [best_route[0]])
+print("\nFinal Result")
+print(f"Best Route   {round_trip_str}")
+print(f"Shortest Distance   {best_distance}")
